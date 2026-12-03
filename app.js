@@ -43,16 +43,16 @@ function stopForBreakdown(r){
  const text=visits.map(v=>[v.traballo,v.observacions].filter(Boolean).join(' ')).join(' ');
  return decisive.test(text);
 }
-// CASOS ESPECIAIS CODIFICADOS (mantidos en v2 por seguridade):
-//  · Crecente = só apero (0 tractores) · Negreira = por defecto «tractor non localizado» se non hai estadoVisita; o selector gárdase e respéctase (v3.4, petición de Bieito).
-//  · Aranga sen visitas = «fotos» · Poio = 2 tractores.
+// CASOS ESPECIAIS CODIFICADOS:
+//  · Crecente = só apero (0 tractores) · Aranga sen visitas = «fotos» · Poio = 2 tractores.
+//  · Negreira (v3.5): o 03/11/2026 localizouse o tractor; úsase estadoVisita/visits como no resto. isNegreira() só conta 1 tractor.
 // Afectan só á cor/etiqueta de SEGUIMENTO e ao reconto de tractores; NON afectan ao estado xeral de control.
 function isCrecente(r){return slug(r.name)==='CRECENTE'}
 function isNegreira(r){return slug(r.name)==='NEGREIRA'}
 function isAranga(r){return slug(r.name)==='ARANGA'}
-function hasPlate(r){return (r.machines||[]).some(m=>String(m.matricula||'').trim().length>2)}
+function hasPlate(r){return (r.machines||[]).some(m=>{const p=String(m.matricula||'').trim();if(p.length<=2)return false;return p.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'')!=='SINTRACTOR'})}
 // A matrícula documentada é a referencia para distinguir asignacións de rexistros pendentes.
-// Negreira ten tractor (por defecto «non-localizado» ata que se garde outro estado); Crecente só dispón de apero.
+// Negreira ten tractor (localizado o 03/11/2026). Crecente só dispón de apero.
 function noTractor(r){return !isNegreira(r)&&!isCrecente(r)&&!hasPlate(r)}
 function tractorCount(r){if(isCrecente(r)||noTractor(r))return 0;if(isNegreira(r))return 1;if(slug(r.name)==='POIO')return 2;return 1}
 function inspectState(r){
@@ -60,9 +60,7 @@ function inspectState(r){
  const broken=manual==='avariada-confirmada'||(!['operativa','reparada','en-reparacion'].includes(manual)&&stopForBreakdown(r));
  // A visita ao concello non acredita por si soa a comprobación física da máquina.
  let visit=String(r.estadoVisita||'').toLowerCase();
- // v3.4: Negreira usa o valor gardado en estadoVisita; se non hai, queda o histórico «non-localizado».
- if(isNegreira(r)&&!['pendente','contactado','fotos','visitado','non-localizado'].includes(visit))visit='non-localizado';
- else if(isAranga(r)&&!(r.visits||[]).length)visit='fotos';
+ if(isAranga(r)&&!(r.visits||[]).length)visit='fotos';
  else if(noTractor(r))visit='sen-tractor';
  else if(isCrecente(r))visit='visitado';
  else if(!visit||visit==='pendente'||visit==='contactado')visit='visitado';
